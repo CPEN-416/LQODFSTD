@@ -11,6 +11,7 @@ What this module does:
 5. The truncated local Pauli basis P_N^tr
 
 """
+from __future__ import annotations
 
 import pennylane as qp
 import numpy as np
@@ -20,8 +21,6 @@ from dataclasses import dataclass
 from functools import reduce
 from itertools import product
 from typing import Dict, Iterable, List, Optional, Sequence
-
-from __future__ import annotations
 
 Sites = Dict[int, str]
 
@@ -198,10 +197,10 @@ class CoefficientCircuit:
     # builds and runs the circuit for c_i(t)
 
     def __init__(self, p: IsingParams, mode: str = "depolarize", noise: NoiseModel = NOISELESS, shots: Optional[int] = None, 
-                 dt: float = 0.2, order: int = 1, estimator: str = "sign", n_bistrings: Optional[int] = None, device: str = "default.mixed", seed: Optional[int] = None):
+                 dt: float = 0.2, order: int = 1, estimator: str = "sign", n_bitstrings: Optional[int] = None, device: str = "default.mixed", seed: Optional[int] = None):
 
         self.p, self.mode, self.noise, self.shots = p, mode, noise, shots
-        self.dt, self.order, self.estimator, self.n_bitstrings = dt, order, estimator, self.n_bitstrings
+        self.dt, self.order, self.estimator, self.n_bitstrings = dt, order, estimator, n_bitstrings
         self.rng = np.random.default_rng(seed)
         N = p.N
         self.sys = list(range(N))
@@ -219,20 +218,20 @@ class CoefficientCircuit:
         self.n_wires = n_wires
         dev = qp.device(device, wires=n_wires, seed=seed) if device == "default.mixed" else qp.device(device, wires=n_wires)
         self.ancilla_qnode = qp.set_shots(qp.QNode(self.ancilla_circuit, dev), shots)
-        self.product_qnode = qp.set_shots(qp.QNode(self.proudct_circuit, dev), shots)
+        self.product_qnode = qp.set_shots(qp.QNode(self.product_circuit, dev), shots)
 
     # circuits
 
     def ancilla_circuit(self, sigma: Sites, t: float):
         
-        prep_ancilla_rho(sigma, self.sys, self.env, self.noise)
+        prep_ancilla_rho(sigma, self.sys, self.anc, self.env, self.noise)
         evolve(self.p, t, self.dt, self.sys, self.order, self.noise)
         measure_basis_and_readout(self.sys, [self.anc], self.noise)
 
         if self.estimator == "sign":
             return [qp.expval(qp.Z(self.anc) @ qp.Z(s)) for s in self.sys]
         P0 = qp.Projector([0], wires=self.anc)
-        return [qp.expval(P0)] + [qp.expval(P0 @ qp.Z(s))f or s in self.sys]
+        return [qp.expval(P0)] + [qp.expval(P0 @ qp.Z(s)) for s in self.sys]
 
     def product_circuit(self, sigma: Sites, bits: Sequence[int], t: float):
 
@@ -253,7 +252,7 @@ class CoefficientCircuit:
     def __call__(self, sigma: Sites, t: float) -> float:
         
         if self.mode != "product":
-            r = np.asanyarray(self.ancilla_qnode(sigma, t), dytpe=float)
+            r = np.asanyarray(self.ancilla_qnode(sigma, t), dtype=float)
             if self.estimator == "sign":
                 return float(r.sum())
             return  float(r[1:].sum() / r[0])
@@ -286,11 +285,11 @@ class CoefficientCircuit:
             measure_basis_and_readout(self.sys, [self.anc], self.noise)
             return qp.sample(wires=wires)
 
-        dev = qp.device("defult.mixed", wires=self.n_wires, seed=int(self.rng.integers(2*31)))
+        dev = qp.device("default.mixed", wires=self.n_wires, seed=int(self.rng.integers(2*31)))
         samples = np.asarray(qp.set_shots(qp.QNode(circ, dev), shots)(sigma, t))
         ox = np.sum(1-2*samples[:,:-1], axis=1) # sum_j (-1)^{b_j}
         a = samples[:,-1]
-        vales = ox*(1-2*a) if self.estimator == "sign" else ox[a == 0]
+        vals = ox*(1-2*a) if self.estimator == "sign" else ox[a == 0]
         return float(vals.mean()), float(vals.std(ddof=1)) / np.sqrt(len(vals))
 
 
