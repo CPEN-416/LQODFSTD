@@ -48,4 +48,3 @@ class FAN(nn.Module):
         w_hat = self.Wf @ self.w_raw
 
         return (C * torch.cos(w_hat * t) + S * torch.sin(w_hat * t)).sum(-1)
-
