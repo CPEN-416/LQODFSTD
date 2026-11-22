@@ -36,7 +36,7 @@ class FAN(nn.Module):
         t: Must be a single number 
         Returns G(t) with shape (n, n).
         """
-        t = torch.as_tensor(t, dtype=torch.float32) # data type conversion
+        t = torch.as_tensor(t, dtype=torch.float32).reshape(1) # data type conversion
 
         # feed t into NN
         hidden_features = self.body(t)
