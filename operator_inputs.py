@@ -47,7 +47,7 @@ def build_h0(labels):
 def extract_w_raw(p: IsingParams, labels, c, dt, n_freqs):
     """
     Extract the raw frequencies from training data
-    Using formula C(t) = ⟨Ω| O(t)O(0)|Ω⟩ and then 
+    Using formula C(t) = ⟨Ω| O(t)O(0)|Ω⟩ and then taking the peaks of the Fourier spectrum of Im C(t)
 
     Args:
         p: Ising parameters for size
@@ -78,11 +78,10 @@ def extract_w_raw(p: IsingParams, labels, c, dt, n_freqs):
  
     y = C.imag # use only imaginary components, will give same result
     y_full = np.concatenate([-y[:0:-1], y]) # Im C is odd so can flip it
-    t_full = np.arange(-(len(y) - 1), len(y)) * dt 
  
     n_pad = 2**14 # for finer precision
     F = np.fft.rfft(y_full, n=n_pad) * dt
-    omegas = 2 * np.pi * np.fft.rfftfreq(n_pad, d=dt)
+    freqs = 2 * np.pi * np.fft.rfftfreq(n_pad, d=dt)
     S = np.abs(F)
 
     # get n_freqs peaks
@@ -90,8 +89,8 @@ def extract_w_raw(p: IsingParams, labels, c, dt, n_freqs):
     tallest = peaks[np.argsort(S[peaks])[::-1][:n_freqs]] 
     if len(tallest) < n_freqs:
         print(f"WARNING: found only {len(tallest)} peaks, asked for {n_freqs}")
-        
-    return np.sort(omegas[tallest])
+
+    return np.sort(freqs[tallest])
 
 if __name__ == "__main__":
     p = IsingParams(3, 1.0, 1.0, 0)
