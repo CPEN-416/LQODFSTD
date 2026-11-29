@@ -2,13 +2,17 @@
 
 What this module does:
 ----------------------
-1. Builds the TFIM Hamiltonian
+1. Builds the Ising Hamiltonian (TFIM, or MFIM when m != 0)
 2. Builds the Trotterized time-evolution circuits U(t) ~ exp(-iHt)
-3. Builds the data acquisition circuit that measures one Pauli coeff using 2 variants (extending from paper)
-    Variant a) uses 2N+1 qubit circuit and measures the ancilla (what was done in the paper) - "ancilla"
-    Variant b) N-qubit circuit that samples random product eig states of sigma_i and weight by the eig value - "product"
-4. Extract references for validation: exact Heisenberg evolution and exact noiseless Trotter evolution
-5. The truncated local Pauli basis P_N^tr
+3. Builds the data acquisition circuit that measures one Pauli coeff c_i(t) (modes):
+    "bell"       2N+1 qubits: Bell pairs make the system maximally mixed, then an ancilla
+                 prepares rho_i = (I + sigma_i)/d (what was done in the paper)
+    "depolarize" N+1 qubits: same ancilla circuit, maximally mixed state from a full
+                 depolarizing channel (only possible in simulation)
+    "product"    N qubits: samples product eigenstates of sigma_i and weights by the eigenvalue
+4. series(): efficient c_i(t) on a whole time grid using per-Trotter-step snapshots
+
+The truncated local Pauli basis P_N^tr lives in pauli_basis.py.
 
 """
 from __future__ import annotations
@@ -29,7 +33,7 @@ Sites = Dict[int, str]
 class IsingParams:
     N: int = 3 # number of qubits (one qubit for each fermion in the spin chain model)
     J: float = 1.0 # interaction coeff (-1 for anti-parallel spin preference, 1 for parallel spin preference)
-    h: float = 1.0 # transverse coeff (can be 1 for integrable model, and 1.05 for chaotic model)
+    h: float = 1.0 # transverse coeff (1 for integrable TFIM, -1.05 for chaotic MFIM)
     m: float = 0.0 # transverse Z-portion coeff (only for MFIM)
 
 # class for noise model options
@@ -51,9 +55,23 @@ def noise_1qubit(noise: NoiseModel, w) -> None:
     if noise.p1:
         qp.DepolarizingChannel(noise.p1, wires=w)
 
+_PAULI_1Q = [np.eye(2), np.array([[0, 1], [1, 0]]), np.array([[0, -1j], [1j, 0]]), np.diag([1.0, -1.0])]
+
+def two_qubit_depolarizing_kraus(p: float) -> List[np.ndarray]:
+    # rho -> (1-p) rho + p/15 sum_{P != II} P rho P  (P runs over the 15 non-identity 2-qubit Paulis)
+    kraus = [np.sqrt(1 - p) * np.eye(4, dtype=complex)]
+    for a, b in product(range(4), repeat=2):
+        if a or b:
+            kraus.append(np.sqrt(p / 15) * np.kron(_PAULI_1Q[a], _PAULI_1Q[b]))
+    return kraus
+
 def noise_2qubit(noise: NoiseModel, w1, w2) -> None:
     if noise.p2:
-        qp.QubitChannel(noise.p2, wires=[w1,w2])
+        qp.QubitChannel(two_qubit_depolarizing_kraus(noise.p2), wires=[w1, w2])
+
+def pauli_name(sigma: Sites) -> str:
+    # {0: "Y", 1: "Y"} -> "Y0Y1" (used for progress printing)
+    return "".join(f"{P}{k}" for k, P in sorted(sigma.items())) or "I"
 
 #-------------------------#
 # Hamiltonian constructor #
@@ -90,13 +108,15 @@ def transverse_layer(p: IsingParams, wires, tau: float, noise: NoiseModel = NOIS
         for gate, c in (reversed(ops) if reverse else ops):
             if c:
                 gate(-2.0*c*tau, wires=w) # applying gates in appropriate order
+                noise_1qubit(noise, w)
 
 def interaction_layer(p: IsingParams, wires, tau: float, noise: NoiseModel = NOISELESS) -> None:
-    
+
     # applying the ZZ gates in even- then odd-bond bricks
     for start in (0, 1):
         for i in range(start, p.N - 1, 2):
             qp.IsingZZ(-2.0*p.J*tau, wires=[wires[i], wires[i+1]])
+            noise_2qubit(noise, wires[i], wires[i+1])
 
 def trotter_step(p: IsingParams, dt: float, wires=None, order: int = 1, noise: NoiseModel = NOISELESS) -> None:
     
@@ -285,7 +305,7 @@ class CoefficientCircuit:
             measure_basis_and_readout(self.sys, [self.anc], self.noise)
             return qp.sample(wires=wires)
 
-        dev = qp.device("default.mixed", wires=self.n_wires, seed=int(self.rng.integers(2*31)))
+        dev = qp.device("default.mixed", wires=self.n_wires, seed=int(self.rng.integers(2**31)))
         samples = np.asarray(qp.set_shots(qp.QNode(circ, dev), shots)(sigma, t))
         ox = np.sum(1-2*samples[:,:-1], axis=1) # sum_j (-1)^{b_j}
         a = samples[:,-1]
@@ -326,7 +346,8 @@ class CoefficientCircuit:
             r = np.trace(r, axis1=ax, axis2=ax + r.ndim // 2)
 
         m = len(keep)
-        Hs = reduce(np.kron, [np.array([[1,1],[1,-1]])/np.sqrt(2)]*self.p.N) + ([np.eye(2)] if self.anc is None else [])
+        # Hadamard on every system qubit (X-basis readout), identity on the ancilla if present
+        Hs = reduce(np.kron, [np.array([[1,1],[1,-1]])/np.sqrt(2)]*self.p.N + ([] if self.anc is None else [np.eye(2)]))
         r = r.reshape((2**m, 2**m))
         probs = np.real(np.diag(Hs @ r @ Hs.T.conj())).reshape((2,)*m).clip(min=0)
         q_sys = 2*self.noise.p1 / 3
@@ -381,7 +402,7 @@ class CoefficientCircuit:
             if self.mode != "product":
                 snaps = qp.snapshots(qp.QNode(self.snapshot_ancilla, self.ancilla_qnode.device))(s, n_max)
                 
-                for j, n in enumerate(basis):
+                for j, n in enumerate(idx):
                     out[j,k], err[j,k] = self.estimate(self.outcome_probs(snaps[str(n)]), shots)
            
             else:
@@ -402,9 +423,3 @@ class CoefficientCircuit:
                 print(f" {pauli_name(s):6s} done ({k+1}/{len(basis)})", flush=True)
 
         return (out, err) if return_error else out
-
-
-#-----------------------------#
-# Truncated local Pauli basis #
-#-----------------------------#
-
