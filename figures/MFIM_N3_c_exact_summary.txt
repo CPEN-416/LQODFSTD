@@ -1,0 +1,7 @@
+model: fan_MFIM_N3_c_exact.pt   (MFIM, N=3, 27 strings, trained on c_exact, 1000 iterations, w_raw=[2.343 4.115 4.855 5.881])
+mean |h - c_exact|  t<=20 (fit): 0.103   t in (20,100] FAN: 0.181   H_tr only: 0.206
+relative error of Im C (mean / max over t): truncation vs full 0.178 / 0.692, prediction vs truncated 0.232 / 0.936
+strongest exact excitation energies E_n - E_0: [2.346 4.131 4.863 7.085 8.233]
+peaks from short data (t<=20)  : [2.343 4.115 4.855 5.881 7.093]   distance to nearest exact line: [0.003 0.016 0.008 1.018 0.008] (mean 0.210)
+peaks from prediction (t<=100) : [2.358 2.405 4.052 4.506 6.048]   distance to nearest exact line: [0.013 0.059 0.079 0.357 1.037] (mean 0.309)
+frequency resolution 2*pi/T: T=20 -> 0.314,  T=100 -> 0.063
