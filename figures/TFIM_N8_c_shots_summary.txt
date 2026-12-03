@@ -1,0 +1,7 @@
+model: fan_TFIM_N8_c_shots.pt   (TFIM, N=8, 36 strings, trained on c_shots, 1000 iterations, w_raw=[0.125 0.453 0.769 2.813 4.142 5.325 6.358])
+mean |h - c_exact|  t<=20 (fit): 0.172   t in (20,100] FAN: 4.163   H_tr only: 0.256
+relative error of Im C (mean / max over t): truncation vs full 0.155 / 0.434, prediction vs truncated 0.243 / 0.964
+strongest exact excitation energies E_n - E_0: [1.464 2.78  2.878 4.051 4.193 5.184 5.367 6.14  6.357 7.131 7.662]
+peaks from short data (t<=20)  : [0.769 1.058 2.813 4.142 5.325 6.358 7.179 7.568]   distance to nearest exact line: [0.695 0.405 0.033 0.052 0.042 0.001 0.048 0.094] (mean 0.171)
+peaks from prediction (t<=100) : [2.899 2.945 3.873 3.915 3.962 5.352 5.396 5.438]   distance to nearest exact line: [0.022 0.068 0.177 0.135 0.089 0.015 0.029 0.071] (mean 0.076)
+frequency resolution 2*pi/T: T=20 -> 0.314,  T=100 -> 0.063
