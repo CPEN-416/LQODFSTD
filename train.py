@@ -11,7 +11,7 @@ from operator_inputs import build_Htr, build_h0, extract_w_raw
 from data_generator import N, model, dt, p
 
 
-def ode_solve(fan: FAN, Htr, h0, t_eval):
+def ode_solve(fan: FAN, Htr, h0, t_eval, step_size=0.005):
     """
     Solve dh/dt = H_tr h(t) + G(t) h(0) from t = 0 with fixed-step RK4 (torchdiffeq) from paper
 
@@ -20,6 +20,7 @@ def ode_solve(fan: FAN, Htr, h0, t_eval):
         Htr: truncated Hamiltonian
         h0: initial state at t = 0
         t_eval: times at which to return h
+        step_size: RK4 step size, 0.005 from paper (0.02 is ~3x faster, changes h by ~1e-4)
 
     Returns:
         h(t)
@@ -34,7 +35,7 @@ def ode_solve(fan: FAN, Htr, h0, t_eval):
         dh = Htr @ h + fan(t) @ h0
         return dh
 
-    h = odeint(ode, h0, t_eval, method="rk4", options={"step_size": 0.005})
+    h = odeint(ode, h0, t_eval, method="rk4", options={"step_size": step_size})
     return h 
 
 
@@ -58,7 +59,7 @@ def sample_times(n_data, rng):
     return np.concatenate([[start], np.sort(picked)])
 
 
-def train(fan, Htr, h0, times, c, iters=1000, seed=0, log_every=50):
+def train(fan, Htr, h0, times, c, iters=1000, seed=0, log_every=50, step_size=0.005):
     """
     Fit the FAN so the ODE solution matches the data c_i(t) 
 
@@ -73,7 +74,7 @@ def train(fan, Htr, h0, times, c, iters=1000, seed=0, log_every=50):
     losses = []
     for it in range(iters):
         idx = torch.as_tensor(sample_times(len(times), rng))
-        h = ode_solve(fan, Htr, h0, times[:idx[-1] + 1])
+        h = ode_solve(fan, Htr, h0, times[:idx[-1] + 1], step_size)
         pred = h[idx]
 
         loss = ((pred - c[idx]) ** 2).mean()  # Loss function from paper
