@@ -1,3 +1,6 @@
+"""
+Creates the inputs for the FAN/ODE before the training phase
+"""
 import numpy as np
 import pennylane as qp
 from scipy.signal import find_peaks
@@ -33,7 +36,7 @@ def build_Htr(p: IsingParams, labels):
 
 def build_h0(labels):
     """
-    Build h(0) for the differential equation. This assumes that the operator is O_X = sum X_i as done in the paper
+    Build h(0) for the differential equation, which is the initial operator, which in the paper is O_X = sum X_i
 
     Args:
         labels: Pauli strings
@@ -74,7 +77,7 @@ def extract_w_raw(p: IsingParams, labels, c, dt, n_freqs):
     C = np.zeros(len(c), dtype=complex)
     for k in range(len(c)):
         O_tr = np.tensordot(c[k], sigmas, axes=1)  # O_tr(t) = sum_i c(t)o_i
-        C[k] = omega.conj() @ O_tr @ O_X @ omega   # C(t) = ⟨Ω| O(t)O(0)|Ω⟩
+        C[k] = omega.conj() @ O_tr @ O_X @ omega   # C(t) = ⟨Ω| O_tr(t)O(0)|Ω⟩
  
     y = C.imag # use only imaginary components, will give same result
     y_full = np.concatenate([-y[:0:-1], y]) # Im C is odd so can flip it

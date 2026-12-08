@@ -11,6 +11,15 @@ import torch.nn as nn
 class FAN(nn.Module):
     # hidden dimension = 10 and layers = 3 for 3-qubit Ising spin system from Appendix F
     def __init__(self, n, w_raw, hidden=10, layers=3):
+        """
+        Creates the architectue of the Neural Network, inherits torch.nn.Module
+
+        Args:
+            n: Number of kept Pauli strings
+            w_raw: Raw frequencies of training data
+            hidden: hidden dimension (width of each layer)
+            layers: number of layers in network
+        """
         super().__init__()
         w_raw = torch.as_tensor(w_raw, dtype=torch.float32) # data type conversion
 
@@ -33,18 +42,23 @@ class FAN(nn.Module):
  
     def forward(self, t):
         """
-        t: Must be a single number 
-        Returns G(t) with shape (n, n).
+        Gives G(t) matrix at a certain point in time
+
+        Args:
+            t: Time
+
+        Returns:
+            G(t) with shape (n, n).
         """
         t = torch.as_tensor(t, dtype=torch.float32).reshape(1) # data type conversion
 
         # feed t into NN
         hidden_features = self.body(t)
         output = self.out(hidden_features)
-        output = output.reshape(2, self.n, self.n, self.Nf)
+        output = output.reshape(2, self.n, self.n, self.Nf) # reshape into envelope functions C and S
 
         C = output[0]
         S = output[1]
-        w_hat = self.Wf @ self.w_raw
+        w_hat = self.Wf @ self.w_raw # compute the adjusted frequencies using Wf
 
         return (C * torch.cos(w_hat * t) + S * torch.sin(w_hat * t)).sum(-1)

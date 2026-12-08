@@ -48,18 +48,18 @@ def sample_times(n_data, rng):
         Sorted array of indices of the selected time points
     """
     n_max = n_data // 2
-    start = rng.integers(n_data)
+    start = rng.integers(n_data) 
 
     # take all the remaining points
     if start >= n_data - n_max:
         return np.arange(start, n_data)
 
     # take n_max points
-    picked = rng.choice(np.arange(start + 1, n_data), size=n_max - 1, replace=False)
+    picked = rng.choice(np.arange(start + 1, n_data), size=n_max - 1, replace=False) # subset of n_max time points from [start, end]
     return np.concatenate([[start], np.sort(picked)])
 
 
-def train(fan, Htr, h0, times, c, iters=1000, seed=0, log_every=50, step_size=0.005):
+def train(fan, Htr, h0, times, c, iters=1000, seed=0, step_size=0.005):
     """
     Fit the FAN so the ODE solution matches the data c_i(t) 
 
@@ -84,7 +84,7 @@ def train(fan, Htr, h0, times, c, iters=1000, seed=0, log_every=50, step_size=0.
         optimizer.step() # uses grad to step 
 
         losses.append(loss.item())
-        if it % log_every == 0 or it == iters - 1:
+        if it % 50 == 0 or it == iters - 1:
             print(f"iter {it:4d}  loss {loss.item():.3e}  batch t in [{times[idx[0]]:.1f}, {times[idx[-1]]:.1f}]")
     return losses
 
