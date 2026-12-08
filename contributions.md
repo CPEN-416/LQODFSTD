@@ -1,7 +1,7 @@
-Arsh: Implemented the following files: `fan.py`,  `train.py`, `operator_inputs.py` and `predict.py`.
+Arsh: `fan.py`,  `train.py`, `operator_inputs.py` and `predict.py`.
 
-James:
+James: `quantum_circuit.py`, helped with `noise_generation.py`
 
-Hirdianshu:
+Hirdianshu: `pauli_basis.py`, `exact_data.py`, `trotter_check.py`, `compare.py` and `run_experiment.py`
 
-Thomas:
+Thomas: `noise_generation.py` and `data_generator.py`ß
