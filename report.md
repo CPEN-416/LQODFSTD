@@ -1,22 +1,22 @@
-Implementation of the Framework from Learning Quantum Operator Dynamics from Short-Time Data
+**Implementation of the Framework from Learning Quantum Operator Dynamics from Short-Time Data**
 Dec 7, 2026
-University of British Columbia Department of Electrical and Computer Engineering CPEN 416 2026W1
+_University of British Columbia Department of Electrical and Computer Engineering CPEN 416 2026W1_
 Arsh Kang, Hirdianshu Singla, James Kerr, Thomas Wood
 
-Abstract
+*Abstract*
 We reimplemented the operator-learning framework of Li et al. [1], which predicts long-time quantum dynamics from short-time data, and reproduced its main results in simulation. Each Pauli coefficient of the observable O_X = Σ X_j is measured with an ancilla-based state-preparation circuit and a first-order Trotter evolution in PennyLane. A frequency-aware network (FAN) in PyTorch then learns the missing memory term of the coefficients’ equation of motion, and the equation is integrated from t = 0 to t = 100.
 For the 3-site transverse-field Ising model trained on exact data, the FAN cut the mean coefficient error over t ∈ (20, 100] from 0.277 (truncated Hamiltonian alone) to 0.063 and placed both spectral peaks within 0.005 of the exact excitation energies. For an 8-site chain trained on simulated noisy circuit data with 8,192 shots, the prediction error was 0.201, close to the 0.194 obtained from exact data, after discarding input frequencies below ω = 1. Across all cases the FAN sharpened the spectral peaks from a resolution of 0.31 to 0.063 but did not move them closer to the exact lines than peak-picking on the short-time data already did. Trotter error, not the network, dominated the error when training on noiseless circuit data.
-1. Introduction
+*1. Introduction*
 Real-time dynamics of quantum observables encode the excitation spectrum of a many-body system, but current quantum hardware can only evolve a state for a short time before decoherence destroys the signal. A time series of length T resolves frequencies only to about δω = 2π/T, so short evolution times give blurry spectra and hide energy gaps [1].
 The paper Learning Quantum Operator Dynamics from Short-Time Data [1] proposes a neural ordinary differential equation (Neural ODE) framework to reconstruct long-time dynamics from short-time data. The observable is expanded in Pauli strings, locality and symmetry reduce the number of coefficients to a tractable set, and a physics-informed network learns how those coefficients evolve. The authors report a spectrum about five times more precise for an 8-site Ising spin chain measured on IBM’s ibm_phoenix quantum computer, and suggest applications in quantum simulation and quantum error correction.
 Our project reimplements this framework end to end in PennyLane and PyTorch. We had no access to quantum hardware, so short-time data comes from a density matrix simulation of the same circuits with a software noise model and finite-shot sampling. We reproduce the paper’s 3-site results for the integrable and chaotic Ising chains, and its 8-site experiment using simulated noisy data in place of hardware data.
-2. Background and theory
+*2. Background and theory*
 The framework turns an exponentially large operator-evolution problem into a small set of coupled coefficients, then learns the one term of their equation of motion that cannot be computed directly.
 2.1 The Ising spin chain
 The classical Ising spin chain (Ising-Lenz model) is a mathematical model of ferromagnetism that uses discrete variables to represent magnetic dipole moments of atomic spins [2]. The quantum Ising spin chain adds a field along the x axis, which does not commute with the ZZ coupling, so the spins have quantum dynamics [3]. It features the following Hamiltonian for the one-dimensional model:
 H = -J\sum_{i=1}^{N-1} Z_i Z_{i+1} - h\sum_{i=1}^{N} X_i - m\sum_{i=1}^{N} Z_i \qquad (1)
 The sums are computed over all lattice sites in the spin chain (represented by N qubits), with the first term accounting for nearest-neighbor interactions, and the second and third terms accounting for external field interactions on the lattice sites. The transverse field Ising model (TFIM) has J = 1, h = 1, and m = 0. The mixed field Ising model (MFIM) has J = 1, h = −1.05, and m = 0.5. With J > 0 the coupling is ferromagnetic, meaning aligned adjacent magnetic dipoles are desirable (lower energy), while the field terms favour spins aligned with the external field.
-2.2 Heisenberg picture and Pauli expansion
+*2.2 Heisenberg picture and Pauli expansion*
 The Heisenberg picture is a formulation of quantum mechanics in which observables have a dependency on time and the states are time independent [4]. A Heisenberg-evolved observable can be decomposed into the complete N-qubit Pauli basis P_N := {I, X, Y, Z}^⊗N as follows:
 O(t) = e^{iHt}\, O\, e^{-iHt} = \sum_{\sigma_i \in P_N} c_i(t)\, \sigma_i, \qquad c_i(t) = \frac{1}{2^N}\mathrm{Tr}\left[O(t)\,\sigma_i\right] \qquad (2)
 Here, c_i(t) are real coefficients due to the Hermiticity of the observable, O. Predicting the long-time behavior of the observable is therefore converted to predicting the long-time evolution of the coefficients, c_i(t). The coefficients can be measured on a quantum computer: if the system is prepared in the state ρ_i = (I + σ_i)/2^N and evolved, the expectation value of O gives (from the paper) [1]:
