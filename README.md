@@ -130,6 +130,3 @@ about 55 min for N = 8 on a 16-core i7-13700.
 * **Low-frequency cut**: ignoring input frequencies below 1.0 for noisy data is our choice; it can be justified without
   knowing the exact answer, because decoherence makes the signal decay, which appears as slow spurious peaks.
 
-## Contributions
-
-*To be completed by the group.*
